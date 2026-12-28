@@ -1,0 +1,23 @@
+name: Kartı güncelle
+on:
+  schedule:
+    - cron: "23 */3 * * *"
+  push:
+    paths: [template.svg, kart.py, .github/workflows/kart.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  kart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 kart.py
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - run: |
+          git diff --quiet rescore.svg && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Kartı güncelle" rescore.svg
+          git push
