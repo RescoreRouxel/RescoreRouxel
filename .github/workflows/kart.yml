@@ -1,23 +1,25 @@
 name: Kartı güncelle
 on:
   schedule:
-    - cron: "23 */3 * * *"
+    - cron: "*/10 * * * *"
   push:
     paths: [template.svg, kart.py, .github/workflows/kart.yml]
   workflow_dispatch:
 permissions:
   contents: write
+concurrency: kart
 jobs:
   kart:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - run: python3 kart.py
-        env:
+      - env:
           GITHUB_TOKEN: ${{ github.token }}
-      - run: |
-          git diff --quiet rescore.svg && exit 0
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Kartı güncelle" rescore.svg
-          git push
+        run: |
+          python3 kart.py || { echo "::warning::Veri alınamadı, eski kart kalıyor"; exit 0; }
+          # Kart ayrı dalda tek commit olarak durur, ana dal güncellemelerle dolmaz.
+          mkdir /tmp/kart && cp rescore.svg /tmp/kart && cd /tmp/kart
+          git init -q -b kart
+          git add rescore.svg
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Kart"
+          git push -qf "https://x-access-token:$GITHUB_TOKEN@github.com/$GITHUB_REPOSITORY" kart
