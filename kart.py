@@ -36,7 +36,7 @@ def discord_satiri(veri, saat):
     return (
         f'<circle cx="789" cy="116" r="6" fill="{renk}"/>'
         f'<text x="772" y="123" font-size="20" text-anchor="end">{escape(yazi)}</text>'
-        f'<text class="q" x="796" y="170" font-size="17" text-anchor="end">'
+        f'<text style="fill:#E2D8F0" x="796" y="170" font-size="17" text-anchor="end">'
         f'Discord: {escape(veri["discord_user"]["username"])}, {saat}</text>'
     )
 
@@ -52,7 +52,7 @@ def proje_satirlari(projeler):
             f'<text x="796" y="{y}" font-size="17" text-anchor="end">{escape(p["language"] or "")}</text>'
         )
         if i:
-            parcalar.append(f'<path d="M44 {y - 36.5}H796" stroke="#2B2A2B"/>')
+            parcalar.append(f'<path d="M44 {y - 36.5}H796" stroke="#2C2538"/>')
     return "\n".join(parcalar)
 
 
