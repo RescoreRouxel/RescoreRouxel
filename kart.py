@@ -1,60 +1,71 @@
-"""Son commitleri GitHub'dan çekip template.svg içine yazar."""
+"""Discord durumunu ve projeleri çekip template.svg içine yazar."""
 import json
 import os
-import urllib.error
+import textwrap
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from html import escape
 
 KULLANICI = "RescoreRouxel"
-AYLAR = "Oca Şub Mar Nis May Haz Tem Ağu Eyl Eki Kas Ara".split()
+DISCORD_ID = "382598495598542851"
+DURUMLAR = {
+    "online": ("Çevrimiçi", "#57C785"),
+    "idle": ("Boşta", "#E8B04B"),
+    "dnd": ("Meşgul", "#E5605B"),
+    "offline": ("Çevrimdışı", "#7C7671"),
+}
+# Sadece bunlar gösterilir, oyunlar ve özel durum yazısı karta girmez.
+PROGRAMLAR = ("Unity", "Visual Studio", "Cursor", "PyCharm", "Blender", "Godot")
 
 
-def api(yol):
-    istek = urllib.request.Request("https://api.github.com" + yol)
-    if token := os.environ.get("GITHUB_TOKEN"):
+def getir(adres):
+    istek = urllib.request.Request(adres, headers={"User-Agent": KULLANICI})
+    token = os.environ.get("GITHUB_TOKEN")
+    if token and adres.startswith("https://api.github.com/"):
         istek.add_header("Authorization", f"Bearer {token}")
     with urllib.request.urlopen(istek, timeout=20) as cevap:
         return json.load(cevap)
 
 
-def son_commitler():
-    liste = []
-    for repo in api(f"/users/{KULLANICI}/repos?sort=pushed&per_page=10"):
-        if repo["fork"] or repo["name"] == KULLANICI:
-            continue
-        try:
-            commitler = api(f"/repos/{repo['full_name']}/commits?author={KULLANICI}&per_page=3")
-        except urllib.error.HTTPError as hata:
-            if hata.code == 409:  # repo henüz boş
-                continue
-            raise
-        for c in commitler:
-            liste.append((c["commit"]["author"]["date"], repo["name"], c["commit"]["message"].split("\n")[0]))
-    return sorted(liste, reverse=True)[:3]
+def discord_satiri(veri, saat):
+    yazi, renk = DURUMLAR[veri["discord_status"]]
+    for etkinlik in veri["activities"]:
+        if etkinlik["name"].startswith(PROGRAMLAR):
+            yazi += f", {etkinlik['name']} açık"
+            break
+    return (
+        '<rect y="212" width="840" height="50" fill="#fff" opacity=".055"/>'
+        f'<circle cx="51" cy="237" r="6" fill="{renk}"/>'
+        f'<text x="70" y="244" font-size="20">{escape(yazi)}</text>'
+        f'<text class="q" x="796" y="243" font-size="17" text-anchor="end">'
+        f'Discord: {escape(veri["discord_user"]["username"])}, saat {saat}</text>'
+    )
 
 
-def kisalt(metin, sinir):
-    return escape(metin if len(metin) <= sinir else metin[: sinir - 1].rstrip() + "…")
+def proje_satirlari(projeler):
+    parcalar, y = [], 340
+    for p in projeler:
+        parcalar.append(f'<text x="420" y="{y}" font-size="20" font-weight="600">{escape(p["name"])}</text>')
+        for satir in textwrap.wrap(p["description"], 44, max_lines=2, placeholder="…"):
+            y += 24
+            parcalar.append(f'<text class="q" x="420" y="{y}" font-size="17">{escape(satir)}</text>')
+        y += 38
+    return "\n".join(parcalar), y
 
 
-def satirlar(commitler):
-    if not commitler:
-        return '<text x="44" y="326" font-size="20">Henüz herkese açık proje yok</text>'
-    parcalar = []
-    for i, (tarih, repo, mesaj) in enumerate(commitler):
-        y = 324 + i * 40
-        gun = datetime.fromisoformat(tarih.replace("Z", "+00:00")).astimezone(timezone(timedelta(hours=3)))
-        parcalar.append(
-            f'<text x="44" y="{y}" font-size="20" font-weight="600">{kisalt(repo, 16)}</text>'
-            f'<text x="226" y="{y}" font-size="20">{kisalt(mesaj, 46)}</text>'
-            f'<text class="q" x="796" y="{y}" font-size="18" text-anchor="end">{gun.day} {AYLAR[gun.month - 1]}</text>'
-        )
-    return "\n".join(parcalar)
+def main():
+    simdi = datetime.now(timezone(timedelta(hours=3)))
+    discord = getir(f"https://api.lanyard.rest/v1/users/{DISCORD_ID}")["data"]
+    repolar = getir(f"https://api.github.com/users/{KULLANICI}/repos?sort=pushed&per_page=30")
+    projeler = [r for r in repolar if r["description"] and not r["fork"] and r["name"] != KULLANICI][:3]
+    projeler_svg, y = proje_satirlari(projeler)
+    with open("template.svg", encoding="utf-8") as f:
+        kart = f.read()
+    kart = kart.replace("{{H}}", str(max(462, y)))
+    kart = kart.replace("{{ICERIK}}", discord_satiri(discord, f"{simdi:%H:%M}") + "\n" + projeler_svg)
+    with open("rescore.svg", "w", encoding="utf-8") as f:
+        f.write(kart)
 
 
 if __name__ == "__main__":
-    with open("template.svg", encoding="utf-8") as f:
-        kart = f.read().replace("<!--SATIRLAR-->", satirlar(son_commitler()))
-    with open("rescore.svg", "w", encoding="utf-8") as f:
-        f.write(kart)
+    main()
