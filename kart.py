@@ -34,23 +34,26 @@ def discord_satiri(veri, saat):
             yazi += f", {etkinlik['name']} açık"
             break
     return (
-        '<rect y="212" width="840" height="50" fill="#fff" opacity=".055"/>'
-        f'<circle cx="51" cy="237" r="6" fill="{renk}"/>'
-        f'<text x="70" y="244" font-size="20">{escape(yazi)}</text>'
-        f'<text class="q" x="796" y="243" font-size="17" text-anchor="end">'
-        f'Discord: {escape(veri["discord_user"]["username"])}, saat {saat}</text>'
+        f'<circle cx="789" cy="116" r="6" fill="{renk}"/>'
+        f'<text x="772" y="123" font-size="20" text-anchor="end">{escape(yazi)}</text>'
+        f'<text class="q" x="796" y="170" font-size="17" text-anchor="end">'
+        f'Discord: {escape(veri["discord_user"]["username"])}, {saat}</text>'
     )
 
 
 def proje_satirlari(projeler):
-    parcalar, y = [], 340
-    for p in projeler:
-        parcalar.append(f'<text x="420" y="{y}" font-size="20" font-weight="600">{escape(p["name"])}</text>')
-        for satir in textwrap.wrap(p["description"], 44, max_lines=2, placeholder="…"):
-            y += 24
-            parcalar.append(f'<text class="q" x="420" y="{y}" font-size="17">{escape(satir)}</text>')
-        y += 38
-    return "\n".join(parcalar), y
+    parcalar = []
+    for i, p in enumerate(projeler):
+        y = 361 + i * 60
+        aciklama = textwrap.shorten(p["description"], 62, placeholder="…")
+        parcalar.append(
+            f'<text x="44" y="{y}" font-size="20" font-weight="600">{escape(p["name"])}</text>'
+            f'<text class="q" x="210" y="{y}" font-size="17">{escape(aciklama)}</text>'
+            f'<text x="796" y="{y}" font-size="17" text-anchor="end">{escape(p["language"] or "")}</text>'
+        )
+        if i:
+            parcalar.append(f'<path d="M44 {y - 36.5}H796" stroke="#2B2A2B"/>')
+    return "\n".join(parcalar)
 
 
 def main():
@@ -58,11 +61,12 @@ def main():
     discord = getir(f"https://api.lanyard.rest/v1/users/{DISCORD_ID}")["data"]
     repolar = getir(f"https://api.github.com/users/{KULLANICI}/repos?sort=pushed&per_page=30")
     projeler = [r for r in repolar if r["description"] and not r["fork"] and r["name"] != KULLANICI][:3]
-    projeler_svg, y = proje_satirlari(projeler)
     with open("template.svg", encoding="utf-8") as f:
         kart = f.read()
-    kart = kart.replace("{{H}}", str(max(462, y)))
-    kart = kart.replace("{{ICERIK}}", discord_satiri(discord, f"{simdi:%H:%M}") + "\n" + projeler_svg)
+    yukseklik = 324 + 60 * len(projeler)
+    kart = kart.replace("{{H}}", str(yukseklik)).replace("{{K}}", str(yukseklik - 1))
+    kart = kart.replace("{{DISCORD}}", discord_satiri(discord, f"{simdi:%H:%M}"))
+    kart = kart.replace("{{PROJELER}}", proje_satirlari(projeler))
     with open("rescore.svg", "w", encoding="utf-8") as f:
         f.write(kart)
 
