@@ -3,7 +3,7 @@ on:
   schedule:
     - cron: "*/10 * * * *"
   push:
-    paths: [template.svg, kart.py, .github/workflows/kart.yml]
+    paths: [template.svg, kart.py, duman.py, .github/workflows/kart.yml]
   workflow_dispatch:
 permissions:
   contents: write
@@ -16,6 +16,7 @@ jobs:
       - env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
+          pip install -q --break-system-packages numpy pillow
           python3 kart.py || { echo "::warning::Veri alınamadı, eski kart kalıyor"; exit 0; }
           # Kart ayrı dalda tek commit olarak durur, ana dal güncellemelerle dolmaz.
           mkdir /tmp/kart && cp rescore.svg /tmp/kart && cd /tmp/kart
