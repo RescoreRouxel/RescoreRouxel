@@ -1,6 +1,7 @@
 """Yatayda kesintisiz tekrar eden mor duman resmi üretir."""
 import base64
 import io
+from functools import lru_cache
 
 import numpy as np
 from PIL import Image
@@ -22,6 +23,7 @@ def gurultu(rng, kareler):
     return (toplam - toplam.min()) / (toplam.max() - toplam.min())
 
 
+@lru_cache(maxsize=1)
 def duman():
     rng = np.random.default_rng(12)
     y, x = np.mgrid[0:BOY, 0:EN]
